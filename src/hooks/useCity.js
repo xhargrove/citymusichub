@@ -1,8 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
 import { CITY_KEYS, createInitialCitiesState, getPlaceholderAudioUrl } from "../data/cities";
 
+/** Ensures `key` is a valid hub city id, otherwise ATL. */
+export function normalizeCityKey(key) {
+  if (key != null && CITY_KEYS.includes(String(key).toUpperCase())) {
+    return String(key).toUpperCase();
+  }
+  return "ATL";
+}
+
 export function useCity(initialKey = "ATL") {
-  const [selectedCity, setSelectedCity] = useState(initialKey);
+  const [selectedCity, setSelectedCity] = useState(() => normalizeCityKey(initialKey));
   const [citiesState, setCitiesState] = useState(createInitialCitiesState);
 
   const setCity = useCallback((key) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CITIES } from "../data/cities";
-import { useCity } from "../hooks/useCity";
+import { CITIES, CITY_KEYS } from "../data/cities";
+import { normalizeCityKey, useCity } from "../hooks/useCity";
 import { usePlayer } from "../hooks/usePlayer";
 import { parsePlaysToNumber } from "../utils/formatPlays";
 import { ArtistGrid } from "./ArtistGrid";
@@ -11,8 +11,12 @@ import { TrackList } from "./TrackList";
 import { TransitMapStrip } from "./TransitMapStrip";
 import { TransitTicker } from "./TransitTicker";
 
-export function MusicTransitHub() {
-  const { selectedCity, setCity, cityData, cityKeys, addTrackToCity } = useCity("ATL");
+export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut }) {
+  const { selectedCity, setCity, cityData, cityKeys, addTrackToCity } = useCity(
+    normalizeCityKey(initialCity)
+  );
+  const cityLocked = Boolean(profile?.city_id && CITY_KEYS.includes(profile.city_id));
+  const hubCityKeys = cityLocked ? [normalizeCityKey(profile.city_id)] : cityKeys;
   const player = usePlayer();
   const { setQueueFromTracks } = player;
   const [activeTab, setActiveTab] = useState("listen");
@@ -26,11 +30,12 @@ export function MusicTransitHub() {
 
   const handleSelectCity = useCallback(
     (key) => {
+      if (cityLocked && profile?.city_id && key !== profile.city_id) return;
       setCity(key);
       setProfileArtistId(null);
       setSearchQuery("");
     },
-    [setCity]
+    [cityLocked, profile, setCity]
   );
 
   useEffect(() => {
@@ -130,7 +135,7 @@ export function MusicTransitHub() {
                 your city.
               </p>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span
                 style={{
                   fontSize: 10,
@@ -143,6 +148,7 @@ export function MusicTransitHub() {
               </span>
               <select
                 value={selectedCity}
+                disabled={cityLocked}
                 onChange={(e) => handleSelectCity(e.target.value)}
                 style={{
                   padding: "10px 12px",
@@ -152,20 +158,39 @@ export function MusicTransitHub() {
                   color: "#eee",
                   fontFamily: "'DM Mono', monospace",
                   fontSize: 12,
-                  cursor: "pointer",
+                  cursor: cityLocked ? "default" : "pointer",
+                  opacity: cityLocked ? 0.85 : 1,
                 }}
               >
-                {cityKeys.map((key) => (
+                {hubCityKeys.map((key) => (
                   <option key={key} value={key}>
                     {CITIES[key].name} — {CITIES[key].line}
                   </option>
                 ))}
               </select>
+              {typeof onSignOut === "function" && (
+                <button
+                  type="button"
+                  onClick={() => onSignOut()}
+                  style={{
+                    background: "none",
+                    border: "1px solid #222",
+                    color: "#555",
+                    borderRadius: 8,
+                    padding: "7px 12px",
+                    fontSize: 11,
+                    fontFamily: "'DM Mono', monospace",
+                    cursor: "pointer",
+                  }}
+                >
+                  Sign Out
+                </button>
+              )}
             </div>
           </div>
 
           <TransitMapStrip
-            cityKeys={cityKeys}
+            cityKeys={hubCityKeys}
             selectedCity={selectedCity}
             onSelectCity={handleSelectCity}
             accent={accent}
