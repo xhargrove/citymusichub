@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { formatPlaysDisplay, parsePlaysToNumber } from "../utils/formatPlays";
+import { FollowButton } from "./FollowButton";
 
 function initialsFromName(name) {
   const parts = String(name ?? "")
@@ -19,6 +20,9 @@ export function ArtistProfile({
   setQueueFromTracks,
   currentTrack,
   onClose,
+  currentUserProfileId,
+  isFollowing,
+  onToggleFollow,
 }) {
   const city = cityData?.city;
   const cityLine = cityLineProp ?? city?.line ?? "";
@@ -41,6 +45,12 @@ export function ArtistProfile({
   if (!artist) return null;
 
   const subtitle = artist.genre ?? artist.hood ?? "";
+  const isSelf = currentUserProfileId && artist.id === currentUserProfileId;
+  const showFollow =
+    typeof isFollowing === "function" &&
+    typeof onToggleFollow === "function" &&
+    currentUserProfileId &&
+    !isSelf;
 
   const playAll = () => {
     if (artistTracks.length === 0) return;
@@ -180,28 +190,45 @@ export function ArtistProfile({
               ) : null}
             </div>
 
-            <button
-              type="button"
-              onClick={playAll}
-              disabled={artistTracks.length === 0}
+            <div
               style={{
-                background: cityColor,
-                border: "none",
-                borderRadius: 10,
-                padding: "10px 20px",
-                color: "#000",
-                fontWeight: 700,
-                fontSize: 12,
-                fontFamily: "'Space Grotesk', sans-serif",
-                letterSpacing: 1,
-                cursor: artistTracks.length > 0 ? "pointer" : "not-allowed",
+                display: "flex",
+                alignItems: "flex-end",
+                gap: 10,
                 flexShrink: 0,
                 alignSelf: "flex-end",
-                opacity: artistTracks.length > 0 ? 1 : 0.55,
               }}
             >
-              ▶ PLAY ALL
-            </button>
+              {showFollow && (
+                <FollowButton
+                  artistId={artist.id}
+                  isFollowing={isFollowing(artist.id)}
+                  onToggle={onToggleFollow}
+                  cityColor={cityColor}
+                  size="normal"
+                />
+              )}
+              <button
+                type="button"
+                onClick={playAll}
+                disabled={artistTracks.length === 0}
+                style={{
+                  background: cityColor,
+                  border: "none",
+                  borderRadius: 10,
+                  padding: "10px 20px",
+                  color: "#000",
+                  fontWeight: 700,
+                  fontSize: 12,
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  letterSpacing: 1,
+                  cursor: artistTracks.length > 0 ? "pointer" : "not-allowed",
+                  opacity: artistTracks.length > 0 ? 1 : 0.55,
+                }}
+              >
+                ▶ PLAY ALL
+              </button>
+            </div>
           </div>
 
           {artist.bio ? (
@@ -234,16 +261,20 @@ export function ArtistProfile({
             { label: "TRACKS", value: artistTracks.length },
             { label: "TOTAL PLAYS", value: formatPlaysDisplay(totalPlays) },
             {
+              label: "FOLLOWERS",
+              value: formatPlaysDisplay(artist.followers ?? 0),
+            },
+            {
               label: "STATUS",
               value: artist.verified ? "VERIFIED LOCAL" : "LOCAL ARTIST",
             },
-          ].map((s, i) => (
+          ].map((s, i, arr) => (
             <div
               key={s.label}
               style={{
                 flex: 1,
                 padding: "14px 18px",
-                borderRight: i < 2 ? "1px solid #1E1E1E" : "none",
+                borderRight: i < arr.length - 1 ? "1px solid #1E1E1E" : "none",
                 minWidth: 0,
               }}
             >
@@ -261,7 +292,7 @@ export function ArtistProfile({
               <div
                 style={{
                   fontSize: 15,
-                  color: i === 0 ? cityColor : "#ccc",
+                  color: i === 0 || s.label === "FOLLOWERS" ? cityColor : "#ccc",
                   fontWeight: 500,
                   fontFamily: "'Space Grotesk', sans-serif",
                   wordBreak: "break-word",

@@ -1,3 +1,6 @@
+import { formatPlaysDisplay } from "../utils/formatPlays";
+import { FollowButton } from "./FollowButton";
+
 export function ArtistGrid({
   artists,
   artistCount = 0,
@@ -8,6 +11,9 @@ export function ArtistGrid({
   hubFullyEmpty = false,
   loading,
   onOpenProfile,
+  currentUserProfileId,
+  isFollowing,
+  onToggleFollow,
 }) {
   const accent = cityColor ?? color;
 
@@ -147,87 +153,159 @@ export function ArtistGrid({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
           gap: 12,
         }}
       >
-        {artists.map((a) => (
-          <button
-            type="button"
-            key={a.id}
-            onClick={() => onOpenProfile(a.id)}
-            style={{
-              padding: 16,
-              borderRadius: 10,
-              border: `1px solid #1a1a1a`,
-              background: "#111",
-              textAlign: "left",
-              cursor: "pointer",
-              transition: "all 0.15s",
-            }}
-          >
+        {artists.map((a) => {
+          const isSelf = currentUserProfileId && a.id === currentUserProfileId;
+          const showFollow =
+            typeof isFollowing === "function" &&
+            typeof onToggleFollow === "function" &&
+            currentUserProfileId &&
+            !isSelf;
+
+          return (
             <div
+              key={a.id}
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                gap: 8,
-                marginBottom: 8,
+                padding: 16,
+                borderRadius: 12,
+                border: `1px solid #1e1e1e`,
+                background: "#111",
+                textAlign: "left",
+                transition: "border-color 0.2s",
               }}
             >
-              <span
-                style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 800,
-                  fontSize: 15,
-                  color: "#f5f5f5",
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenProfile(a.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpenProfile(a.id);
+                  }
                 }}
+                style={{ cursor: "pointer" }}
               >
-                {a.name}
-              </span>
-              {a.verified && (
-                <span
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                  <div
+                    style={{
+                      width: 44,
+                      height: 44,
+                      background: `${accent}22`,
+                      border: `2px solid ${accent}44`,
+                      borderRadius: "50%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      color: accent,
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      flexShrink: 0,
+                    }}
+                    aria-hidden
+                  >
+                    {a.avatar}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 700,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        flexWrap: "wrap",
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        color: "#f5f5f5",
+                      }}
+                    >
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {a.name}
+                      </span>
+                      {a.verified && (
+                        <span
+                          style={{
+                            fontFamily: "'DM Mono', monospace",
+                            fontSize: 8,
+                            letterSpacing: 1,
+                            fontWeight: 600,
+                            padding: "2px 6px",
+                            borderRadius: 20,
+                            background: accent,
+                            color: "#000",
+                            flexShrink: 0,
+                          }}
+                        >
+                          LOCAL
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11, color: "#555", marginTop: 2 }}>{a.genre}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: 14, marginBottom: 12, flexWrap: "wrap" }}>
+                  {[
+                    { label: "PLAYS", value: formatPlaysDisplay(a.plays), col: accent },
+                    { label: "TRACKS", value: a.trackCount ?? a.tracks ?? 0, col: "#ccc" },
+                    { label: "FOLLOWERS", value: formatPlaysDisplay(a.followers ?? 0), col: "#ccc" },
+                  ].map((s) => (
+                    <div key={s.label}>
+                      <div
+                        style={{
+                          fontSize: 9,
+                          color: "#444",
+                          letterSpacing: 1,
+                          fontFamily: "'DM Mono', monospace",
+                        }}
+                      >
+                        {s.label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          color: s.col,
+                          fontWeight: 600,
+                          fontFamily: "'Space Grotesk', sans-serif",
+                        }}
+                      >
+                        {s.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <p
                   style={{
+                    margin: 0,
                     fontFamily: "'DM Mono', monospace",
-                    fontSize: 8,
-                    letterSpacing: 1.5,
-                    fontWeight: 500,
-                    padding: "4px 8px",
-                    borderRadius: 4,
-                    border: `1px solid ${accent}55`,
-                    color: accent,
-                    background: `${accent}12`,
-                    whiteSpace: "nowrap",
+                    fontSize: 11,
+                    lineHeight: 1.45,
+                    color: "#888",
                   }}
                 >
-                  LOCAL ✓
-                </span>
+                  {a.bio}
+                </p>
+              </div>
+
+              {showFollow && (
+                <div style={{ marginTop: 12 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <FollowButton
+                    artistId={a.id}
+                    isFollowing={isFollowing(a.id)}
+                    onToggle={onToggleFollow}
+                    cityColor={accent}
+                    size="small"
+                  />
+                </div>
               )}
             </div>
-            <div
-              style={{
-                fontFamily: "'DM Mono', monospace",
-                fontSize: 10,
-                color: "#666",
-                letterSpacing: 1,
-                marginBottom: 6,
-              }}
-            >
-              {a.hood}
-            </div>
-            <p
-              style={{
-                margin: 0,
-                fontFamily: "'DM Mono', monospace",
-                fontSize: 11,
-                lineHeight: 1.45,
-                color: "#888",
-              }}
-            >
-              {a.bio}
-            </p>
-          </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

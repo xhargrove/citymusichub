@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { formatPlaysDisplay } from "../utils/formatPlays";
 
-function mapProfile(p) {
+function mapProfile(p, followerCount = 0) {
   const trackRows = Array.isArray(p.tracks) ? p.tracks : [];
   const trackCount = trackRows.length;
   const playsSum = trackRows.reduce((sum, t) => sum + (Number(t.plays) || 0), 0);
@@ -20,7 +20,9 @@ function mapProfile(p) {
     hood: genre,
     bio: `${trackCount} track${trackCount === 1 ? "" : "s"} on this line · ${formatPlaysDisplay(playsSum)} total plays`,
     trackCount,
+    tracks: trackCount,
     plays: playsSum,
+    followers: followerCount,
   };
 }
 
@@ -63,9 +65,24 @@ export function useArtists(cityId) {
     if (error) {
       console.error("[useArtists]", error.message);
       setArtists([]);
-    } else {
-      setArtists((data ?? []).map(mapProfile));
+      setLoading(false);
+      return;
     }
+
+    const profiles = data ?? [];
+    const withFollowers = await Promise.all(
+      profiles.map(async (p) => {
+        const { data: fc, error: rpcErr } = await supabase.rpc("get_follower_count", {
+          artist_uuid: p.id,
+        });
+        const n = rpcErr ? 0 : Number(fc ?? 0);
+        return mapProfile(p, n);
+      })
+    );
+
+    if (requestedCity !== latestCityIdRef.current) return;
+
+    setArtists(withFollowers);
     setLoading(false);
   }, [cityId]);
 

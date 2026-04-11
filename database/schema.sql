@@ -123,6 +123,48 @@ $$;
 grant execute on function public.increment_plays(uuid) to anon, authenticated;
 
 -- ============================================
+-- FOLLOWS (same-city; follower_id <> artist_id enforced in policy)
+-- ============================================
+create table public.follows (
+  id uuid default uuid_generate_v4() primary key,
+  created_at timestamptz default now(),
+  follower_id uuid references public.profiles (id) on delete cascade not null,
+  artist_id uuid references public.profiles (id) on delete cascade not null,
+  city_id text not null,
+  unique (follower_id, artist_id)
+);
+
+alter table public.follows enable row level security;
+
+create policy "follows_select" on public.follows
+  for select using (true);
+
+create policy "follows_insert" on public.follows
+  for insert with check (
+    auth.uid() = follower_id
+    and follower_id <> artist_id
+    and city_id = (select p.city_id from public.profiles p where p.id = follower_id)
+    and city_id = (select p.city_id from public.profiles p where p.id = artist_id)
+  );
+
+create policy "follows_delete" on public.follows
+  for delete using (auth.uid() = follower_id);
+
+create index follows_artist_id_idx on public.follows (artist_id);
+create index follows_follower_id_idx on public.follows (follower_id);
+
+create or replace function public.get_follower_count(artist_uuid uuid)
+returns bigint
+language sql
+security definer
+set search_path = public
+as $$
+  select count(*)::bigint from public.follows where artist_id = artist_uuid;
+$$;
+
+grant execute on function public.get_follower_count(uuid) to anon, authenticated;
+
+-- ============================================
 -- STORAGE (Dashboard): bucket name `audio`, public read.
 -- Policy: authenticated INSERT; path convention in app: audio/{city_id}/{artist_id}/{filename}
 -- ============================================

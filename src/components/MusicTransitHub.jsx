@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CITIES, CITY_KEYS } from "../data/cities";
 import { useArtists } from "../hooks/useArtists";
+import { useFollows } from "../hooks/useFollows";
 import { normalizeCityKey, useCity } from "../hooks/useCity";
 import { usePlayer } from "../hooks/usePlayer";
 import { useTracks } from "../hooks/useTracks";
@@ -19,6 +20,9 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
     useTracks(selectedCity);
   const { artists: cityArtists, loading: artistsLoading, refetch: refetchArtists } =
     useArtists(selectedCity);
+  const { toggleFollow, isFollowing } = useFollows(profile?.id, selectedCity, {
+    onFollowChange: refetchArtists,
+  });
   const cityLocked = Boolean(profile?.city_id && CITY_KEYS.includes(profile.city_id));
   const hubCityKeys = cityLocked ? [normalizeCityKey(profile.city_id)] : cityKeys;
 
@@ -417,6 +421,9 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
                 hubFullyEmpty={emptyHubNoSearch}
                 loading={artistsLoading}
                 onOpenProfile={(id) => setProfileArtistId(id)}
+                currentUserProfileId={profile?.id}
+                isFollowing={isFollowing}
+                onToggleFollow={toggleFollow}
               />
             </div>
           ) : (
@@ -459,6 +466,9 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
           setQueueFromTracks={player.setQueueFromTracks}
           currentTrack={player.currentTrack}
           onClose={() => setProfileArtistId(null)}
+          currentUserProfileId={profile?.id}
+          isFollowing={isFollowing}
+          onToggleFollow={toggleFollow}
         />
       )}
     </div>
