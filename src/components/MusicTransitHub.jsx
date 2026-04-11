@@ -73,9 +73,21 @@ export function MusicTransitHub() {
 
   const profileArtist = profileArtistId ? artistsById.get(profileArtistId) : null;
 
-  const currentArtistName = player.currentTrack
-    ? artistsById.get(player.currentTrack.artistId)?.name ?? "Unknown stop"
-    : "";
+  const nowPlayingBarTrack = useMemo(() => {
+    const t = player.currentTrack;
+    if (!t) return null;
+    return {
+      title: t.title,
+      artist: artistsById.get(t.artistId)?.name ?? "Unknown stop",
+      genre: t.genre,
+    };
+  }, [player.currentTrack, artistsById]);
+
+  const nowPlayingCityLine = useMemo(() => {
+    const ck = player.currentTrack?.cityKey;
+    if (ck && CITIES[ck]?.line) return CITIES[ck].line;
+    return city.line;
+  }, [player.currentTrack?.cityKey, city.line]);
 
   return (
     <div
@@ -301,19 +313,18 @@ export function MusicTransitHub() {
       </div>
 
       <NowPlayingBar
-        city={city}
-        accent={accent}
-        track={player.currentTrack}
-        artistName={currentArtistName}
+        currentTrack={nowPlayingBarTrack}
         isPlaying={player.isPlaying}
         currentTime={player.currentTime}
         duration={player.duration}
-        onToggle={() => player.togglePlay()}
-        onSeekFraction={(f) => player.seekToFraction(f)}
-        onNext={() => player.playNext()}
-        onPrev={() => player.playPrev()}
-        queuePosition={player.queueIndex}
-        queueLength={player.queue.length}
+        queue={player.queue}
+        queueIndex={player.queueIndex}
+        cityColor={accent}
+        cityLine={nowPlayingCityLine}
+        togglePlay={() => player.togglePlay()}
+        playPrev={() => player.playPrev()}
+        playNext={() => player.playNext()}
+        seekTo={(seconds) => player.seekToTime(seconds)}
       />
 
       {profileArtist && (
@@ -321,6 +332,7 @@ export function MusicTransitHub() {
           artist={profileArtist}
           cityData={cityData}
           cityColor={accent}
+          cityLine={city.line}
           setQueueFromTracks={player.setQueueFromTracks}
           currentTrack={player.currentTrack}
           onClose={() => setProfileArtistId(null)}

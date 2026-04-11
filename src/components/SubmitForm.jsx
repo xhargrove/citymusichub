@@ -1,10 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function SubmitForm({ city, accent, selectedCity, addTrackToCity }) {
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
   const [artist, setArtist] = useState("");
   const [status, setStatus] = useState(null);
+  const statusClearRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (statusClearRef.current != null) window.clearTimeout(statusClearRef.current);
+    };
+  }, []);
 
   const handleBoard = () => {
     if (!title.trim() || !artist.trim()) {
@@ -31,7 +38,11 @@ export function SubmitForm({ city, accent, selectedCity, addTrackToCity }) {
     setTitle("");
     setArtist("");
     setGenre("");
-    window.setTimeout(() => setStatus(null), 4200);
+    if (statusClearRef.current != null) window.clearTimeout(statusClearRef.current);
+    statusClearRef.current = window.setTimeout(() => {
+      setStatus(null);
+      statusClearRef.current = null;
+    }, 4200);
   };
 
   return (

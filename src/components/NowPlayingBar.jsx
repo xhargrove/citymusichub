@@ -1,218 +1,247 @@
 import { useCallback, useRef } from "react";
 import { formatTime } from "../utils/timeFormat";
+import { WaveBars } from "./WaveBars";
+
+const controlBtn = {
+  background: "none",
+  border: "none",
+  color: "#666",
+  cursor: "pointer",
+  fontSize: 14,
+  padding: 4,
+  transition: "color 0.15s",
+};
 
 export function NowPlayingBar({
-  city,
-  accent,
-  track,
-  artistName,
+  currentTrack,
   isPlaying,
   currentTime,
   duration,
-  onToggle,
-  onSeekFraction,
-  onNext,
-  onPrev,
-  queuePosition,
-  queueLength,
+  queue,
+  queueIndex,
+  cityColor,
+  cityLine,
+  togglePlay,
+  playPrev,
+  playNext,
+  seekTo,
 }) {
-  const barRef = useRef(null);
+  const seekRef = useRef(null);
+  const hasTrack = Boolean(currentTrack);
   const pct = duration > 0 ? Math.min(1, currentTime / duration) : 0;
 
-  const onBarClick = useCallback(
+  const onSeekClick = useCallback(
     (e) => {
-      const el = barRef.current;
-      if (!el || !duration) return;
+      const el = seekRef.current;
+      if (!el || !duration || !hasTrack) return;
       const rect = el.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const f = rect.width > 0 ? x / rect.width : 0;
-      onSeekFraction(f);
+      seekTo(f * duration);
     },
-    [duration, onSeekFraction]
+    [duration, hasTrack, seekTo]
   );
 
-  const lineLabel = city?.line ?? "";
+  const handleNext = useCallback(() => {
+    playNext();
+  }, [playNext]);
+
+  const posLabel =
+    queue.length > 0 && queueIndex >= 0 ? `${queueIndex + 1} / ${queue.length}` : "—";
+
+  const active = hasTrack && isPlaying;
 
   return (
     <div
+      className={hasTrack ? "hub-slide-in" : undefined}
       style={{
         position: "fixed",
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
-        padding: "12px 16px 16px",
-        background: "linear-gradient(180deg, transparent, #0a0a0af2 35%)",
-        borderTop: `1px solid ${accent}33`,
+        background: "#0a0a0a",
+        borderTop: `1px solid ${cityColor}33`,
+        animationDuration: hasTrack ? "0.35s" : undefined,
       }}
     >
+      {/* Full-width seek: 3px line, taller hit target */}
+      <div
+        ref={seekRef}
+        role="slider"
+        tabIndex={0}
+        aria-valuenow={Math.round(pct * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        onClick={onSeekClick}
+        onKeyDown={(e) => {
+          if (!duration || !hasTrack) return;
+          if (e.key === "ArrowLeft") seekTo(Math.max(0, currentTime - 5));
+          if (e.key === "ArrowRight") seekTo(Math.min(duration, currentTime + 5));
+        }}
+        style={{
+          position: "relative",
+          height: 12,
+          cursor: hasTrack && duration ? "pointer" : "default",
+          background: "#151515",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 3,
+            background: "#222",
+          }}
+        >
+          <div
+            style={{
+              height: "100%",
+              width: `${pct * 100}%`,
+              background: cityColor,
+              transition: "width 0.25s linear",
+            }}
+          />
+        </div>
+      </div>
+
       <div
         style={{
-          maxWidth: 960,
+          maxWidth: 1100,
           margin: "0 auto",
-          padding: "10px 14px",
-          borderRadius: 10,
-          background: "#111",
-          border: `1px solid #1f1f1f`,
+          padding: "12px 24px 16px",
           display: "grid",
-          gridTemplateColumns: "auto 1fr auto",
+          gridTemplateColumns: "auto auto 1fr auto auto",
           gap: 14,
           alignItems: "center",
         }}
       >
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button
-            type="button"
-            onClick={onPrev}
-            style={iconBtn}
-            aria-label="Previous stop"
-          >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button type="button" onClick={playPrev} style={controlBtn} aria-label="Previous track">
             ⏮
           </button>
           <button
             type="button"
-            onClick={onToggle}
+            onClick={togglePlay}
+            disabled={!hasTrack && queue.length === 0}
             style={{
-              ...iconBtn,
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              border: `2px solid ${accent}`,
-              color: accent,
-              fontSize: 16,
+              ...controlBtn,
+              width: 34,
+              height: 34,
+              background: cityColor,
+              borderRadius: "50%",
+              color: "#000",
+              fontSize: 12,
+              opacity: hasTrack || queue.length > 0 ? 1 : 0.45,
             }}
             aria-label={isPlaying ? "Pause" : "Play"}
           >
-            {isPlaying ? "❚❚" : "▶"}
+            {isPlaying ? "⏸" : "▶"}
           </button>
-          <button type="button" onClick={onNext} style={iconBtn} aria-label="Next stop">
+          <button type="button" onClick={handleNext} style={controlBtn} aria-label="Next track">
             ⏭
           </button>
         </div>
+
+        <WaveBars active={active} color={cityColor} />
 
         <div style={{ minWidth: 0 }}>
           <div
             style={{
               display: "flex",
-              justifyContent: "space-between",
-              gap: 12,
-              marginBottom: 6,
+              alignItems: "baseline",
+              flexWrap: "wrap",
+              gap: 8,
             }}
           >
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 800,
-                  fontSize: 14,
-                  color: "#fafafa",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {track ? track.title : "No train boarded — pick a track on this line"}
-              </div>
-              <div
-                style={{
-                  fontFamily: "'DM Mono', monospace",
-                  fontSize: 10,
-                  letterSpacing: 1.5,
-                  color: "#666",
-                  marginTop: 2,
-                }}
-              >
-                {track ? (
-                  <>
-                    <span style={{ color: accent }}>{lineLabel}</span>
-                    <span style={{ margin: "0 6px", opacity: 0.4 }}>·</span>
-                    {artistName}
-                    <span style={{ margin: "0 6px", opacity: 0.4 }}>·</span>
-                    {track.genre}
-                  </>
-                ) : (
-                  "Local route only — select a boarding pass above"
-                )}
-              </div>
-            </div>
-            <div
+            <span
               style={{
-                fontFamily: "'DM Mono', monospace",
-                fontSize: 10,
-                color: "#777",
-                flexShrink: 0,
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: 800,
+                fontSize: 14,
+                color: "#fafafa",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
               }}
             >
-              {queueLength > 0 ? (
-                <>
-                  Stop {Math.max(1, queuePosition + 1)} / {queueLength}
-                </>
-              ) : (
-                "—"
-              )}
-            </div>
-          </div>
-          <div
-            ref={barRef}
-            role="slider"
-            tabIndex={0}
-            aria-valuenow={Math.round(pct * 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            onClick={onBarClick}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowLeft") onSeekFraction(Math.max(0, pct - 0.05));
-              if (e.key === "ArrowRight") onSeekFraction(Math.min(1, pct + 0.05));
-            }}
-            style={{
-              height: 6,
-              borderRadius: 4,
-              background: "#222",
-              cursor: track ? "pointer" : "default",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                width: `${pct * 100}%`,
-                background: accent,
-                borderRadius: 4,
-                pointerEvents: "none",
-                transition: "width 0.08s linear",
-              }}
-            />
+              {hasTrack ? currentTrack.title : "No track — pick one on this line"}
+            </span>
+            {hasTrack && (
+              <span
+                style={{
+                  fontSize: 10,
+                  color: "#444",
+                  fontFamily: "'DM Mono', monospace",
+                  flexShrink: 0,
+                }}
+              >
+                {formatTime(currentTime)} / {formatTime(duration)}
+              </span>
+            )}
           </div>
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginTop: 4,
               fontFamily: "'DM Mono', monospace",
               fontSize: 10,
-              color: "#555",
+              letterSpacing: 1,
+              color: "#666",
+              marginTop: 4,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
-            <span>{formatTime(currentTime)}</span>
-            <span>{formatTime(duration)}</span>
+            {hasTrack ? (
+              <>
+                {currentTrack.artist}
+                {currentTrack.genre ? (
+                  <>
+                    <span style={{ margin: "0 6px", opacity: 0.4 }}>·</span>
+                    {currentTrack.genre}
+                  </>
+                ) : null}
+              </>
+            ) : (
+              "Local route only"
+            )}
           </div>
+        </div>
+
+        <span style={{ fontSize: 10, color: "#333", fontFamily: "'DM Mono', monospace" }}>
+          {posLabel}
+        </span>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "4px 10px",
+            background: `${cityColor}18`,
+            border: `1px solid ${cityColor}33`,
+            borderRadius: 20,
+            fontSize: 10,
+            color: cityColor,
+            fontFamily: "'DM Mono', monospace",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: "50%",
+              background: cityColor,
+              display: "inline-block",
+              flexShrink: 0,
+            }}
+          />
+          {cityLine}
         </div>
       </div>
     </div>
   );
 }
-
-const iconBtn = {
-  width: 36,
-  height: 36,
-  borderRadius: 8,
-  border: "1px solid #2a2a2a",
-  background: "#161616",
-  color: "#ccc",
-  cursor: "pointer",
-  fontSize: 14,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  transition: "all 0.15s",
-};

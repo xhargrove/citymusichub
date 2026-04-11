@@ -1,20 +1,55 @@
+import { useMemo } from "react";
+import { formatPlaysDisplay, parsePlaysToNumber } from "../utils/formatPlays";
+
+function initialsFromName(name) {
+  const parts = String(name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export function ArtistProfile({
   artist,
   cityData,
   cityColor,
+  cityLine: cityLineProp,
   setQueueFromTracks,
   currentTrack,
   onClose,
 }) {
-  if (!artist) return null;
-  const artistTracks = (cityData?.tracks ?? []).filter(
-    (t) =>
-      t.artistId === artist.id ||
-      String(t.artist ?? "").toLowerCase() === artist.name.toLowerCase()
+  const city = cityData?.city;
+  const cityLine = cityLineProp ?? city?.line ?? "";
+  const cityName = city?.name ?? "";
+
+  const artistTracks = useMemo(() => {
+    if (!artist) return [];
+    return (cityData?.tracks ?? []).filter(
+      (t) =>
+        t.artistId === artist.id ||
+        String(t.artist ?? "").toLowerCase() === artist.name.toLowerCase()
+    );
+  }, [artist, cityData?.tracks]);
+
+  const totalPlays = useMemo(
+    () => artistTracks.reduce((sum, t) => sum + parsePlaysToNumber(t.plays), 0),
+    [artistTracks]
   );
 
+  if (!artist) return null;
+
+  const subtitle = artist.genre ?? artist.hood ?? "";
+
   const playAll = () => {
-    setQueueFromTracks(artistTracks, artistTracks[0]?.id ?? null, { autostart: true });
+    if (artistTracks.length === 0) return;
+    setQueueFromTracks(artistTracks, { autostart: true, startIndex: 0 });
+    onClose();
+  };
+
+  const playAtIndex = (i) => {
+    setQueueFromTracks(artistTracks, { autostart: true, startIndex: i });
     onClose();
   };
 
@@ -23,79 +58,128 @@ export function ArtistProfile({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 100,
-        background: "#0a0a0af5",
-        overflow: "auto",
-        padding: "24px 16px 120px",
+        background: "#0A0A0A",
+        zIndex: 200,
+        overflowY: "auto",
+        paddingBottom: 100,
+        animation: "slideIn 0.2s ease both",
       }}
     >
-      <div style={{ maxWidth: 720, margin: "0 auto" }}>
+      <div
+        style={{
+          height: 120,
+          background: `linear-gradient(180deg, ${cityColor}33 0%, transparent 100%)`,
+          borderBottom: `1px solid ${cityColor}22`,
+          position: "relative",
+        }}
+      >
         <button
           type="button"
           onClick={onClose}
           style={{
-            marginBottom: 20,
-            padding: "10px 14px",
-            borderRadius: 8,
-            border: `1px solid ${cityColor}44`,
+            position: "absolute",
+            top: 16,
+            left: 20,
             background: "#111",
-            color: "#ddd",
-            fontFamily: "'DM Mono', monospace",
+            border: "1px solid #2A2A2A",
+            color: "#fff",
+            borderRadius: 8,
+            padding: "7px 14px",
             fontSize: 11,
-            letterSpacing: 1,
+            fontFamily: "'DM Mono', monospace",
             cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
           }}
         >
-          ← Back to line map
+          ← {cityLine}
         </button>
 
         <div
           style={{
-            padding: 24,
-            borderRadius: 14,
-            border: `1px solid ${cityColor}33`,
-            background: "#111",
-            marginBottom: 24,
+            position: "absolute",
+            top: 16,
+            right: 20,
+            padding: "4px 12px",
+            background: `${cityColor}22`,
+            border: `1px solid ${cityColor}44`,
+            borderRadius: 20,
+            fontSize: 10,
+            color: cityColor,
+            fontFamily: "'DM Mono', monospace",
           }}
         >
+          {cityLine} · LOCAL
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 800, margin: "0 auto", padding: "0 28px" }}>
+        <div style={{ marginTop: -40, marginBottom: 20 }}>
           <div
             style={{
               display: "flex",
+              alignItems: "flex-end",
+              gap: 18,
+              marginBottom: 20,
               flexWrap: "wrap",
-              gap: 12,
-              alignItems: "center",
-              justifyContent: "space-between",
             }}
           >
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-              <h1
-                style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: 800,
-                  fontSize: 28,
-                  margin: 0,
-                  color: "#fafafa",
-                }}
-              >
-                {artist.name}
-              </h1>
-              {artist.verified && (
+            <div
+              style={{
+                width: 80,
+                height: 80,
+                background: `${cityColor}22`,
+                border: `3px solid ${cityColor}`,
+                borderRadius: "50%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 22,
+                fontWeight: 700,
+                color: cityColor,
+                fontFamily: "'Space Grotesk', sans-serif",
+                flexShrink: 0,
+              }}
+              aria-hidden
+            >
+              {initialsFromName(artist.name)}
+            </div>
+
+            <div style={{ flex: 1, minWidth: 200, paddingBottom: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span
                   style={{
-                    fontFamily: "'DM Mono', monospace",
-                    fontSize: 9,
-                    letterSpacing: 2,
-                    padding: "6px 10px",
-                    borderRadius: 4,
-                    border: `1px solid ${cityColor}55`,
-                    color: cityColor,
-                    background: `${cityColor}12`,
+                    fontSize: 22,
+                    fontWeight: 800,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    color: "#fafafa",
                   }}
                 >
-                  LOCAL ✓
+                  {artist.name}
                 </span>
-              )}
+                {artist.verified && (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      background: cityColor,
+                      color: "#000",
+                      padding: "2px 8px",
+                      borderRadius: 20,
+                      fontWeight: 700,
+                      letterSpacing: 1,
+                      fontFamily: "'DM Mono', monospace",
+                    }}
+                  >
+                    LOCAL ✓
+                  </span>
+                )}
+              </div>
+              {subtitle ? (
+                <div style={{ fontSize: 12, color: "#555", marginTop: 4 }}>{subtitle}</div>
+              ) : null}
             </div>
+
             <button
               type="button"
               onClick={playAll}
@@ -103,153 +187,201 @@ export function ArtistProfile({
               style={{
                 background: cityColor,
                 border: "none",
-                borderRadius: 8,
-                padding: "9px 18px",
+                borderRadius: 10,
+                padding: "10px 20px",
                 color: "#000",
                 fontWeight: 700,
                 fontSize: 12,
                 fontFamily: "'Space Grotesk', sans-serif",
                 letterSpacing: 1,
                 cursor: artistTracks.length > 0 ? "pointer" : "not-allowed",
-                opacity: artistTracks.length > 0 ? 1 : 0.6,
+                flexShrink: 0,
+                alignSelf: "flex-end",
+                opacity: artistTracks.length > 0 ? 1 : 0.55,
               }}
             >
               ▶ PLAY ALL
             </button>
           </div>
-          <p
-            style={{
-              fontFamily: "'DM Mono', monospace",
-              fontSize: 11,
-              color: "#777",
-              letterSpacing: 1,
-              margin: "12px 0 8px",
-            }}
-          >
-            {artist.hood} · {cityData?.city?.line}
-          </p>
-          <p
-            style={{
-              margin: 0,
-              fontFamily: "'DM Mono', monospace",
-              fontSize: 13,
-              lineHeight: 1.55,
-              color: "#aaa",
-            }}
-          >
-            {artist.bio}
-          </p>
-          <div
-            style={{
-              marginTop: 14,
-              display: "flex",
-              gap: 16,
-              flexWrap: "wrap",
-              fontFamily: "'DM Mono', monospace",
-              fontSize: 10,
-              letterSpacing: 2,
-              textTransform: "uppercase",
-              color: "#666",
-            }}
-          >
-            <span>Tracks: {artistTracks.length}</span>
-            <span>Local route only</span>
-          </div>
+
+          {artist.bio ? (
+            <p
+              style={{
+                margin: "0 0 20px",
+                fontFamily: "'DM Mono', monospace",
+                fontSize: 13,
+                lineHeight: 1.55,
+                color: "#888",
+                maxWidth: 640,
+              }}
+            >
+              {artist.bio}
+            </p>
+          ) : null}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {artistTracks.map((track, i) => {
-            const isCurrent = currentTrack?.id === track.id;
-            return (
+
+        <div
+          style={{
+            display: "flex",
+            background: "#111",
+            border: "1px solid #1E1E1E",
+            borderRadius: 12,
+            overflow: "hidden",
+            marginBottom: 24,
+          }}
+        >
+          {[
+            { label: "TRACKS", value: artistTracks.length },
+            { label: "TOTAL PLAYS", value: formatPlaysDisplay(totalPlays) },
+            {
+              label: "STATUS",
+              value: artist.verified ? "VERIFIED LOCAL" : "LOCAL ARTIST",
+            },
+          ].map((s, i) => (
+            <div
+              key={s.label}
+              style={{
+                flex: 1,
+                padding: "14px 18px",
+                borderRight: i < 2 ? "1px solid #1E1E1E" : "none",
+                minWidth: 0,
+              }}
+            >
               <div
-                key={track.id}
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "34px 1fr auto auto",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "10px 12px",
-                  borderRadius: 8,
-                  border: `1px solid ${isCurrent ? `${cityColor}44` : "#1a1a1a"}`,
-                  background: isCurrent ? `${cityColor}12` : "#111",
+                  fontSize: 9,
+                  color: "#444",
+                  letterSpacing: 2,
+                  marginBottom: 4,
+                  fontFamily: "'DM Mono', monospace",
                 }}
               >
-                <span
+                {s.label}
+              </div>
+              <div
+                style={{
+                  fontSize: 15,
+                  color: i === 0 ? cityColor : "#ccc",
+                  fontWeight: 500,
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  wordBreak: "break-word",
+                }}
+              >
+                {s.value}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div
+          style={{
+            fontSize: 10,
+            color: "#444",
+            letterSpacing: 2,
+            marginBottom: 12,
+            fontFamily: "'DM Mono', monospace",
+          }}
+        >
+          DISCOGRAPHY — {cityName.toUpperCase()}
+        </div>
+
+        {artistTracks.length === 0 ? (
+          <div
+            style={{
+              padding: "40px 20px",
+              textAlign: "center",
+              color: "#333",
+              fontSize: 12,
+              fontFamily: "'DM Mono', monospace",
+            }}
+          >
+            No tracks boarded yet. Submit your first track to the {cityLine}.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingBottom: 8 }}>
+            {artistTracks.map((track, i) => {
+              const isCurrent = currentTrack?.id === track.id;
+              return (
+                <div
+                  key={track.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => playAtIndex(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      playAtIndex(i);
+                    }
+                  }}
                   style={{
-                    fontFamily: "'DM Mono', monospace",
-                    fontSize: 10,
-                    color: "#666",
-                    letterSpacing: 1,
+                    display: "grid",
+                    gridTemplateColumns: "34px 1fr auto auto",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    border: `1px solid ${isCurrent ? `${cityColor}44` : "#1a1a1a"}`,
+                    background: isCurrent ? `${cityColor}12` : "#111",
+                    cursor: "pointer",
                   }}
                 >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontFamily: "'Space Grotesk', sans-serif",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      color: "#f1f1f1",
-                    }}
-                  >
-                    {track.title}
-                  </div>
-                  <div
+                  <span
                     style={{
                       fontFamily: "'DM Mono', monospace",
                       fontSize: 10,
                       color: "#666",
                       letterSpacing: 1,
-                      marginTop: 2,
                     }}
                   >
-                    {track.genre}
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: "#f1f1f1",
+                      }}
+                    >
+                      {track.title}
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: "'DM Mono', monospace",
+                        fontSize: 10,
+                        color: "#666",
+                        letterSpacing: 1,
+                        marginTop: 2,
+                      }}
+                    >
+                      {track.genre}
+                    </div>
                   </div>
+                  <span
+                    style={{
+                      fontFamily: "'DM Mono', monospace",
+                      fontSize: 10,
+                      color: "#777",
+                    }}
+                  >
+                    {track.duration ?? "?:??"}
+                  </span>
+                  <span
+                    style={{
+                      color: cityColor,
+                      fontSize: 12,
+                      pointerEvents: "none",
+                    }}
+                    aria-hidden
+                  >
+                    ▶
+                  </span>
                 </div>
-                <span
-                  style={{
-                    fontFamily: "'DM Mono', monospace",
-                    fontSize: 10,
-                    color: "#777",
-                  }}
-                >
-                  {track.duration ?? "?:??"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQueueFromTracks(artistTracks, track.id, { autostart: true });
-                    onClose();
-                  }}
-                  style={{
-                    border: `1px solid ${cityColor}44`,
-                    background: `${cityColor}14`,
-                    color: cityColor,
-                    borderRadius: 6,
-                    width: 28,
-                    height: 28,
-                    fontSize: 12,
-                    cursor: "pointer",
-                  }}
-                  aria-label={`Play ${track.title}`}
-                >
-                  ▶
-                </button>
-              </div>
-            );
-          })}
-          {artistTracks.length === 0 && (
-            <div
-              style={{
-                fontFamily: "'DM Mono', monospace",
-                fontSize: 12,
-                color: "#666",
-              }}
-            >
-              No tracks on this route yet.
-            </div>
-          )}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
