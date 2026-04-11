@@ -7,7 +7,28 @@ export function TrackList({
   currentTrackId,
   isPlaying,
   onPlayTrack,
+  loading,
 }) {
+  if (loading) {
+    return (
+      <div style={{ padding: "40px 0", textAlign: "center" }}>
+        {[...Array(4)].map((_, i) => (
+          <div
+            key={i}
+            className="hub-track-skeleton-bar"
+            style={{
+              height: 56,
+              background: "#111",
+              borderRadius: 10,
+              marginBottom: 6,
+              opacity: 1 - i * 0.15,
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
       <div
@@ -88,7 +109,7 @@ export function TrackList({
                   color: "#777",
                 }}
               >
-                {artist?.name ?? "Unknown stop"} · {t.genre}
+                {artist?.name ?? t.artistName ?? "Unknown stop"} · {t.genre}
               </div>
             </div>
             <span

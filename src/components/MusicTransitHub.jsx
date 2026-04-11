@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CITIES, CITY_KEYS } from "../data/cities";
 import { normalizeCityKey, useCity } from "../hooks/useCity";
 import { usePlayer } from "../hooks/usePlayer";
+import { useTracks } from "../hooks/useTracks";
 import { parsePlaysToNumber } from "../utils/formatPlays";
 import { ArtistGrid } from "./ArtistGrid";
 import { ArtistProfile } from "./ArtistProfile";
@@ -12,9 +13,9 @@ import { TransitMapStrip } from "./TransitMapStrip";
 import { TransitTicker } from "./TransitTicker";
 
 export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut }) {
-  const { selectedCity, setCity, cityData, cityKeys, addTrackToCity } = useCity(
-    normalizeCityKey(initialCity)
-  );
+  const { selectedCity, setCity, cityData, cityKeys } = useCity(normalizeCityKey(initialCity));
+  const { tracks: remoteTracks, loading: tracksLoading, error: tracksError, refetch } =
+    useTracks(selectedCity);
   const cityLocked = Boolean(profile?.city_id && CITY_KEYS.includes(profile.city_id));
   const hubCityKeys = cityLocked ? [normalizeCityKey(profile.city_id)] : cityKeys;
   const player = usePlayer();
@@ -25,8 +26,30 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
 
   const city = cityData.city;
   const accent = city.color;
-  const tracks = cityData.tracks;
-  const artists = cityData.artists;
+
+  const hubArtists = useMemo(() => {
+    const m = new Map();
+    remoteTracks.forEach((t) => {
+      if (!t.artistId || m.has(t.artistId)) return;
+      m.set(t.artistId, {
+        id: t.artistId,
+        name: t.artistName ?? "Artist",
+        hood: city.neighborhood ?? "Local",
+        verified: false,
+        bio: "Boarded on this line.",
+      });
+    });
+    return [...m.values()];
+  }, [remoteTracks, city.neighborhood]);
+
+  const hubCityData = useMemo(
+    () => ({
+      ...cityData,
+      tracks: remoteTracks,
+      artists: hubArtists,
+    }),
+    [cityData, remoteTracks, hubArtists]
+  );
 
   const handleSelectCity = useCallback(
     (key) => {
@@ -39,37 +62,38 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
   );
 
   useEffect(() => {
-    setQueueFromTracks(tracks, null, { autostart: false });
-  }, [selectedCity, tracks, setQueueFromTracks]);
+    setQueueFromTracks(remoteTracks, null, { autostart: false });
+  }, [selectedCity, remoteTracks, setQueueFromTracks]);
 
   const artistsById = useMemo(() => {
     const m = new Map();
-    artists.forEach((a) => m.set(a.id, a));
+    hubArtists.forEach((a) => m.set(a.id, a));
     return m;
-  }, [artists]);
+  }, [hubArtists]);
 
   const q = searchQuery.trim().toLowerCase();
   const filteredTracks = useMemo(() => {
-    if (!q) return tracks;
-    return tracks.filter((t) => {
+    if (!q) return remoteTracks;
+    return remoteTracks.filter((t) => {
       const artist = artistsById.get(t.artistId);
+      const name = artist?.name ?? t.artistName ?? "";
       return (
         t.title.toLowerCase().includes(q) ||
         t.genre.toLowerCase().includes(q) ||
-        (artist && artist.name.toLowerCase().includes(q))
+        name.toLowerCase().includes(q)
       );
     });
-  }, [tracks, q, artistsById]);
+  }, [remoteTracks, q, artistsById]);
 
   const filteredArtists = useMemo(() => {
-    if (!q) return artists;
-    return artists.filter(
+    if (!q) return hubArtists;
+    return hubArtists.filter(
       (a) =>
         a.name.toLowerCase().includes(q) ||
         a.hood.toLowerCase().includes(q) ||
         a.bio.toLowerCase().includes(q)
     );
-  }, [artists, q]);
+  }, [hubArtists, q]);
 
   const totalPlays = useMemo(
     () => filteredTracks.reduce((sum, t) => sum + parsePlaysToNumber(t.plays), 0),
@@ -306,6 +330,18 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
                 outline: "none",
               }}
             />
+            {tracksError && (
+              <p
+                style={{
+                  margin: "10px 0 0",
+                  fontSize: 11,
+                  color: "#ff6b6b",
+                  fontFamily: "'DM Mono', monospace",
+                }}
+              >
+                Could not load tracks: {tracksError}
+              </p>
+            )}
           </div>
         </header>
 
@@ -319,6 +355,7 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
                 currentTrackId={player.currentTrackId}
                 isPlaying={player.isPlaying}
                 onPlayTrack={(id) => player.playTrack(id)}
+                loading={tracksLoading}
               />
               <ArtistGrid
                 artists={filteredArtists}
@@ -330,8 +367,8 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
             <SubmitForm
               city={city}
               accent={accent}
-              selectedCity={selectedCity}
-              addTrackToCity={addTrackToCity}
+              profile={profile}
+              onSuccess={() => refetch()}
             />
           )}
         </div>
@@ -355,7 +392,7 @@ export function MusicTransitHub({ initialCity = "ATL", profile = null, onSignOut
       {profileArtist && (
         <ArtistProfile
           artist={profileArtist}
-          cityData={cityData}
+          cityData={hubCityData}
           cityColor={accent}
           cityLine={city.line}
           setQueueFromTracks={player.setQueueFromTracks}
