@@ -25,21 +25,24 @@ export function NowPlayingBar({
   playPrev,
   playNext,
   seekTo,
+  playbackError,
+  onDismissPlaybackError,
 }) {
   const seekRef = useRef(null);
   const hasTrack = Boolean(currentTrack);
-  const pct = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  const failed = Boolean(playbackError);
+  const pct = failed || duration <= 0 ? 0 : Math.min(1, currentTime / duration);
 
   const onSeekClick = useCallback(
     (e) => {
       const el = seekRef.current;
-      if (!el || !duration || !hasTrack) return;
+      if (!el || failed || !duration || !hasTrack) return;
       const rect = el.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const f = rect.width > 0 ? x / rect.width : 0;
       seekTo(f * duration);
     },
-    [duration, hasTrack, seekTo]
+    [duration, failed, hasTrack, seekTo]
   );
 
   const handleNext = useCallback(() => {
@@ -49,7 +52,7 @@ export function NowPlayingBar({
   const posLabel =
     queue.length > 0 && queueIndex >= 0 ? `${queueIndex + 1} / ${queue.length}` : "—";
 
-  const active = hasTrack && isPlaying;
+  const active = hasTrack && isPlaying && !failed;
 
   return (
     <div
@@ -61,10 +64,47 @@ export function NowPlayingBar({
         bottom: 0,
         zIndex: 50,
         background: "#0a0a0a",
-        borderTop: `1px solid ${cityColor}33`,
+        borderTop: `1px solid ${failed ? "#ff444444" : `${cityColor}33`}`,
         animationDuration: hasTrack ? "0.35s" : undefined,
       }}
     >
+      {failed && playbackError && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: "8px 16px",
+            background: "#ff444418",
+            borderBottom: "1px solid #ff444433",
+            fontSize: 11,
+            color: "#ff8a8a",
+            fontFamily: "'DM Mono', monospace",
+            lineHeight: 1.45,
+          }}
+        >
+          <span style={{ flex: 1 }}>{playbackError}</span>
+          {typeof onDismissPlaybackError === "function" && (
+            <button
+              type="button"
+              onClick={onDismissPlaybackError}
+              style={{
+                background: "none",
+                border: "1px solid #ff444455",
+                color: "#ffaaaa",
+                borderRadius: 6,
+                padding: "4px 10px",
+                fontSize: 10,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
       {/* Full-width seek: 3px line, taller hit target */}
       <div
         ref={seekRef}
@@ -75,15 +115,16 @@ export function NowPlayingBar({
         aria-valuemax={100}
         onClick={onSeekClick}
         onKeyDown={(e) => {
-          if (!duration || !hasTrack) return;
+          if (failed || !duration || !hasTrack) return;
           if (e.key === "ArrowLeft") seekTo(Math.max(0, currentTime - 5));
           if (e.key === "ArrowRight") seekTo(Math.min(duration, currentTime + 5));
         }}
         style={{
           position: "relative",
           height: 12,
-          cursor: hasTrack && duration ? "pointer" : "default",
+          cursor: hasTrack && duration && !failed ? "pointer" : "default",
           background: "#151515",
+          opacity: failed ? 0.65 : 1,
         }}
       >
         <div
@@ -100,7 +141,7 @@ export function NowPlayingBar({
             style={{
               height: "100%",
               width: `${pct * 100}%`,
-              background: cityColor,
+              background: failed ? "#553333" : cityColor,
               transition: "width 0.25s linear",
             }}
           />
@@ -178,7 +219,7 @@ export function NowPlayingBar({
                   flexShrink: 0,
                 }}
               >
-                {formatTime(currentTime)} / {formatTime(duration)}
+                {failed ? "— / —" : `${formatTime(currentTime)} / ${formatTime(duration)}`}
               </span>
             )}
           </div>

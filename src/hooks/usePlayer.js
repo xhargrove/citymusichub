@@ -1,10 +1,16 @@
 import { Howl } from "howler";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { incrementPlayCount } from "../utils/trackPlays";
 
 /**
  * City-scoped player: queue is track IDs in hub order; audio via Howler.
+ * @param {() => void} [onPlayCounted] — optional; called after a play increments DB count (success only).
  */
-export function usePlayer() {
+export function usePlayer(onPlayCounted) {
+  const onPlayCountedRef = useRef(onPlayCounted);
+  useEffect(() => {
+    onPlayCountedRef.current = onPlayCounted;
+  }, [onPlayCounted]);
   const [queue, setQueue] = useState([]);
   const [queueIndex, setQueueIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -18,6 +24,8 @@ export function usePlayer() {
   const queueIndexRef = useRef(-1);
   const playIndexRef = useRef(null);
   const [registeredTracks, setRegisteredTracks] = useState([]);
+  /** User-visible failure for the current load/play attempt (cleared on a new track or dismiss). */
+  const [playbackError, setPlaybackError] = useState(null);
 
   useEffect(() => {
     queueRef.current = queue;
@@ -62,18 +70,58 @@ export function usePlayer() {
     tracksByIdRef.current = m;
   }, []);
 
+  const clearPlaybackError = useCallback(() => {
+    setPlaybackError(null);
+  }, []);
+
   const playIndex = useCallback(
     (qIds, index, shouldPlay = true) => {
       if (index < 0 || index >= qIds.length) return;
       const id = qIds[index];
       const meta = tracksByIdRef.current.get(id);
-      if (!meta?.audioUrl) return;
+
+      const fail = (message) => {
+        stopRaf();
+        setIsPlaying(false);
+        setDuration(0);
+        setCurrentTime(0);
+        if (howlRef.current) {
+          try {
+            howlRef.current.stop();
+            howlRef.current.unload();
+          } catch {
+            /* ignore */
+          }
+          howlRef.current = null;
+        }
+        setPlaybackError(message);
+      };
+
+      setPlaybackError(null);
+
+      if (!meta) {
+        unloadHowl();
+        fail("This track is not available in the current player queue.");
+        setQueueIndex(index);
+        queueIndexRef.current = index;
+        return;
+      }
+
+      if (!meta.audioUrl) {
+        unloadHowl();
+        fail(meta.title ? `"${meta.title}": no audio file URL for this track.` : "No audio URL for this track.");
+        setQueueIndex(index);
+        queueIndexRef.current = index;
+        return;
+      }
 
       unloadHowl();
       setQueueIndex(index);
       queueIndexRef.current = index;
       setCurrentTime(0);
       setDuration(0);
+
+      const titleLabel = meta.title ? `"${meta.title}"` : "This track";
 
       const h = new Howl({
         src: [meta.audioUrl],
@@ -85,6 +133,9 @@ export function usePlayer() {
         onplay: () => {
           setIsPlaying(true);
           startRaf();
+          void incrementPlayCount(id).then((did) => {
+            if (did) onPlayCountedRef.current?.();
+          });
         },
         onpause: () => {
           setIsPlaying(false);
@@ -105,9 +156,11 @@ export function usePlayer() {
             playIndexRef.current?.(q, next, true);
           }
         },
-        onloaderror: () => {
-          setIsPlaying(false);
-          setDuration(0);
+        onloaderror: (_hid, err) => {
+          fail(`${titleLabel}: could not load audio (${String(err)})`);
+        },
+        onplayerror: (_hid, err) => {
+          fail(`${titleLabel}: playback failed (${String(err)})`);
         },
       });
 
@@ -131,6 +184,7 @@ export function usePlayer() {
         startTrackIdOrOpts && typeof startTrackIdOrOpts === "object"
           ? startTrackIdOrOpts
           : maybeOpts;
+      setPlaybackError(null);
       const ids = tracks.map((t) => t.id);
       queueRef.current = ids;
       setQueue(ids);
@@ -145,6 +199,7 @@ export function usePlayer() {
         setIsPlaying(false);
         setCurrentTime(0);
         setDuration(0);
+        setPlaybackError(null);
         return;
       }
       const i =
@@ -250,6 +305,8 @@ export function usePlayer() {
     isPlaying,
     currentTime,
     duration,
+    playbackError,
+    clearPlaybackError,
     registerTracks,
     setQueueFromTracks,
     playTrack,

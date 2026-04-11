@@ -107,6 +107,22 @@ create index tracks_created_at_idx on public.tracks (created_at desc);
 create index profiles_city_id_idx on public.profiles (city_id);
 
 -- ============================================
+-- PLAY COUNT (RPC — SECURITY DEFINER so anon listeners can increment)
+-- ============================================
+create or replace function public.increment_plays(track_id uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.tracks
+  set plays = plays + 1
+  where id = track_id;
+$$;
+
+grant execute on function public.increment_plays(uuid) to anon, authenticated;
+
+-- ============================================
 -- STORAGE (Dashboard): bucket name `audio`, public read.
 -- Policy: authenticated INSERT; path convention in app: audio/{city_id}/{artist_id}/{filename}
 -- ============================================

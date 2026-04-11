@@ -1,4 +1,5 @@
 import AuthScreen from "./components/AuthScreen";
+import ProfileIncompleteScreen from "./components/ProfileIncompleteScreen";
 import { MusicTransitHub } from "./components/MusicTransitHub";
 import { useAuth } from "./hooks/useAuth";
 
@@ -24,15 +25,40 @@ export default function App() {
     );
   }
 
-  if (!auth.user || !auth.profile) {
+  if (!auth.user) {
     return <AuthScreen onAuth={auth} />;
   }
 
+  if (auth.profile) {
+    return (
+      <MusicTransitHub
+        initialCity={auth.profile.city_id}
+        user={auth.user}
+        profile={auth.profile}
+        onSignOut={auth.signOut}
+      />
+    );
+  }
+
+  if (auth.profileFetchError) {
+    return (
+      <ProfileIncompleteScreen
+        variant="fetch_error"
+        fetchErrorMessage={auth.profileFetchError}
+        canRepairFromMetadata={false}
+        onRetryFetch={auth.refetchProfile}
+        onSignOut={auth.signOut}
+      />
+    );
+  }
+
   return (
-    <MusicTransitHub
-      initialCity={auth.profile.city_id}
-      user={auth.user}
-      profile={auth.profile}
+    <ProfileIncompleteScreen
+      variant="missing"
+      canRepairFromMetadata={auth.canRepairProfileFromMetadata}
+      repairBusy={auth.repairingProfile}
+      onRetryFetch={auth.refetchProfile}
+      onRepairFromMetadata={() => void auth.repairProfileFromMetadata()}
       onSignOut={auth.signOut}
     />
   );

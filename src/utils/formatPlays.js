@@ -18,8 +18,9 @@ export function parsePlaysToNumber(value) {
 }
 
 export function formatPlaysDisplay(n) {
-  if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
-  return String(Math.round(n));
+  const num = typeof n === "number" && !Number.isNaN(n) ? n : parsePlaysToNumber(n);
+  if (num >= 1e9) return `${(num / 1e9).toFixed(1)}B`;
+  if (num >= 1e6) return `${(num / 1e6).toFixed(1)}M`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K`;
+  return String(Math.round(num));
 }

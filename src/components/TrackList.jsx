@@ -8,6 +8,11 @@ export function TrackList({
   isPlaying,
   onPlayTrack,
   loading,
+  searchQuery = "",
+  cityLine = "",
+  cityName = "",
+  showBoardMusicHint = false,
+  hubFullyEmpty = false,
 }) {
   if (loading) {
     return (
@@ -135,8 +140,47 @@ export function TrackList({
         );
       })}
       {tracks.length === 0 && (
-        <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 12, color: "#666" }}>
-          No tracks match your search on this route.
+        <div
+          style={{
+            padding: hubFullyEmpty && !searchQuery.trim() ? "4px 0 0" : "20px 0 8px",
+            borderRadius: 10,
+            border: hubFullyEmpty && !searchQuery.trim() ? "none" : `1px solid ${color}22`,
+            background: hubFullyEmpty && !searchQuery.trim() ? "transparent" : `${color}06`,
+            textAlign: hubFullyEmpty && !searchQuery.trim() ? "left" : "center",
+          }}
+        >
+          {searchQuery.trim() ? (
+            <p style={{ margin: 0, fontFamily: "'DM Mono', monospace", fontSize: 12, color: "#666" }}>
+              No tracks match your search on this route.
+            </p>
+          ) : hubFullyEmpty ? (
+            <p style={{ margin: 0, fontFamily: "'DM Mono', monospace", fontSize: 11, color: "#555", lineHeight: 1.6 }}>
+              Tracks from Supabase will appear in this list after the first upload for this line.
+            </p>
+          ) : (
+            <>
+              <p
+                style={{
+                  margin: "0 0 8px",
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  color: color,
+                }}
+              >
+                {cityName ? `${cityName} — ${cityLine}` : cityLine || "This line"}
+              </p>
+              <p style={{ margin: 0, fontFamily: "'DM Mono', monospace", fontSize: 12, color: "#777", lineHeight: 1.6 }}>
+                No tracks on this route yet. The hub is live — the line is waiting for its first
+                drops.
+              </p>
+              {showBoardMusicHint && (
+                <p style={{ margin: "12px 0 0", fontSize: 11, color: "#555" }}>
+                  Open <strong style={{ color }}>Board music</strong> to upload audio for this city.
+                </p>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>
